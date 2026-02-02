@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Externalize node-routeros since it's a Node.js-only package
+  serverExternalPackages: ['node-routeros', 'source-map-support'],
 };
 
 export default nextConfig;

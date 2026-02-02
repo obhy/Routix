@@ -164,10 +164,13 @@ DATABASE_URL="postgresql://user:password@localhost:5432/routix"
 # Authentication
 AUTH_SECRET="your-secret-key"
 NEXTAUTH_URL="http://localhost:3000"
+```
 
-# Payment Gateway (Optional)
-MIDTRANS_SERVER_KEY=""
-TRIPAY_API_KEY=""
+### Demo Credentials
+
+```
+Email: admin@routix.local
+Password: admin123
 ```
 
 ---

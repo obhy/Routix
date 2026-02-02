@@ -1,0 +1,246 @@
+// ROUTIX - Network Management Platform
+// Database Schema
+
+generator client {
+  provider = "prisma-client-js"
+  output = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// ============================================
+// AUTHENTICATION
+// ============================================
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String?
+  role      String   @default("OPERATOR") // ADMIN, OPERATOR, RESELLER
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ============================================
+// ROUTER MANAGEMENT
+// ============================================
+
+model Router {
+  id             String   @id @default(cuid())
+  name           String
+  ipAddress      String
+  apiPort        Int      @default(8728)
+  useSSL         Boolean  @default(false)
+  username       String
+  password       String
+  
+  // Services enabled
+  hotspotEnabled Boolean  @default(true)
+  pppoeEnabled   Boolean  @default(true)
+  
+  // Status (updated by health check)
+  isOnline       Boolean  @default(false)
+  lastCheck      DateTime?
+  cpuUsage       Int?
+  memoryUsage    Int?
+  uptime         String?
+  routerVersion  String?
+  
+  // Relations
+  customers      Customer[]
+  vouchers       Voucher[]
+  profiles       Profile[]
+  
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+// ============================================
+// PROFILE MANAGEMENT
+// ============================================
+
+model Profile {
+  id             String     @id @default(cuid())
+  routerId       String
+  router         Router     @relation(fields: [routerId], references: [id], onDelete: Cascade)
+  
+  name           String
+  type           String     // HOTSPOT or PPPOE
+  
+  // Bandwidth limits
+  rateLimit      String?    // "10M/10M"
+  burstLimit     String?
+  burstThreshold String?
+  burstTime      String?
+  
+  // Quota & Time
+  dataLimit      BigInt?
+  sessionTimeout String?
+  idleTimeout    String?
+  
+  // Addressing
+  addressPool    String?
+  parentQueue    String?
+  
+  // Pricing
+  price          Int        @default(0)
+  validity       Int        @default(30)
+  
+  // Relations
+  customers      Customer[]
+  vouchers       Voucher[]
+  
+  // Sync with MikroTik
+  mikrotikId     String?
+  
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  
+  @@unique([routerId, name, type])
+}
+
+// ============================================
+// CUSTOMER MANAGEMENT
+// ============================================
+
+model Customer {
+  id          String    @id @default(cuid())
+  routerId    String
+  router      Router    @relation(fields: [routerId], references: [id], onDelete: Cascade)
+  
+  // Credentials
+  username    String
+  password    String
+  type        String    // HOTSPOT or PPPOE
+  
+  // Customer info
+  name        String?
+  phone       String?
+  email       String?
+  address     String?
+  
+  // Subscription
+  profileId   String?
+  profile     Profile?  @relation(fields: [profileId], references: [id])
+  monthlyFee  Int       @default(0)
+  
+  // Status
+  status      String    @default("ACTIVE") // ACTIVE, ISOLATED, EXPIRED, DISABLED
+  startedAt   DateTime?
+  expiredAt   DateTime?
+  isolatedAt  DateTime?
+  
+  // MikroTik sync
+  mikrotikId  String?
+  comment     String?
+  
+  // Relations
+  payments    Payment[]
+  invoices    Invoice[]
+  
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  @@unique([routerId, username, type])
+}
+
+// ============================================
+// VOUCHER SYSTEM
+// ============================================
+
+model Voucher {
+  id        String    @id @default(cuid())
+  routerId  String
+  router    Router    @relation(fields: [routerId], references: [id], onDelete: Cascade)
+  
+  code      String    @unique
+  profileId String
+  profile   Profile   @relation(fields: [profileId], references: [id])
+  
+  // Status
+  status    String    @default("UNUSED") // UNUSED, ACTIVE, EXPIRED, USED
+  
+  // Usage tracking
+  usedAt    DateTime?
+  usedBy    String?
+  expiredAt DateTime?
+  
+  // Batch info
+  batchId   String?
+  
+  createdAt DateTime  @default(now())
+  
+  @@index([routerId, status])
+}
+
+// ============================================
+// BILLING
+// ============================================
+
+model Invoice {
+  id            String    @id @default(cuid())
+  customerId    String
+  customer      Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  
+  invoiceNumber String    @unique
+  amount        Int
+  dueDate       DateTime
+  status        String    @default("PENDING") // PENDING, PAID, OVERDUE, CANCELLED
+  
+  // Period
+  periodStart   DateTime
+  periodEnd     DateTime
+  
+  // Payment
+  paidAt        DateTime?
+  paymentId     String?
+  payment       Payment?  @relation(fields: [paymentId], references: [id])
+  
+  createdAt     DateTime  @default(now())
+}
+
+model Payment {
+  id            String    @id @default(cuid())
+  customerId    String
+  customer      Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  
+  amount        Int
+  method        String    // QRIS, BANK_TRANSFER, VOUCHER, MANUAL
+  gateway       String?   // TRIPAY, XENDIT, MIDTRANS
+  status        String    @default("PENDING") // PENDING, SUCCESS, FAILED, EXPIRED
+  
+  // External reference
+  externalId    String?   @unique
+  transactionId String?
+  
+  // QRIS specific
+  qrisUrl       String?   // QR code URL/data
+  feeAmount     Int       @default(0)  // Processing fee charged
+  
+  // Metadata
+  metadata      String?
+  webhookData   String?   // Raw webhook JSON for debugging
+  
+  invoices      Invoice[]
+  
+  createdAt     DateTime  @default(now())
+  expiredAt     DateTime?
+  paidAt        DateTime?
+}
+
+// ============================================
+// SETTINGS
+// ============================================
+
+model Setting {
+  id       String   @id @default(cuid())
+  key      String   @unique
+  value    String
+  isSecret Boolean  @default(false)
+  
+  updatedAt DateTime @updatedAt
+}
