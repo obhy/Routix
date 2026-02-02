@@ -189,7 +189,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 <div align="center">
 
-**Built with ❤️ for the ISP & Network Management Community**
+**Built with ❤️ **
 
 [⬆ Back to Top](#-routix)
 
